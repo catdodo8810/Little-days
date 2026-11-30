@@ -145,6 +145,18 @@ input[type=color]{width:44px;height:36px;padding:2px;flex:none}
 .daycard{flex:none;max-height:36vh;max-height:36dvh;display:flex;flex-direction:column;margin:6px 0 0;padding:10px 12px}
 .dlist{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto}
 .hlp h4{margin:14px 0 4px;font-size:14px}.hlp p,.hlp li{font-size:13px;color:var(--sub);margin:2px 0}.hlp ul{margin:2px 0;padding-left:18px}
+.mk{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;vertical-align:middle}
+.mk.p{background:color-mix(in srgb,var(--acc) 65%,transparent)}.mk.b{background:var(--bloat)}.mk.pr{border:1.5px dashed var(--acc)}
+.wkrow{padding:10px 12px;margin-bottom:6px}.wkrow.td{outline:2px solid var(--acc)}
+.wkev{margin:2px 0}.wkev .ev{font-size:13px;padding:2px 6px;display:inline-block;max-width:100%}
+.ystrip{display:grid;grid-template-columns:30px repeat(31,minmax(0,1fr));gap:2px;align-items:center}
+.ystrip .yl{border:0;background:none;color:var(--tx);font-size:12px;font-weight:700;padding:0;text-align:left;height:18px}
+.ystrip .yh{font-size:8px;color:var(--sub);text-align:center}
+.yc{height:16px;border-radius:3px;background:rgba(120,100,100,.09)}
+.yc.p{background:color-mix(in srgb,var(--acc) 65%,transparent)}.yc.b{background:var(--bloat)}
+.yc.p.b{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 65%,transparent) 50%,var(--bloat) 50%)}
+.yc.pr{box-shadow:inset 0 0 0 1.5px var(--acc);background:none}
+.yc.t{outline:2px solid var(--tx);outline-offset:0}
 </style>
 </head>
 <body>
@@ -194,7 +206,7 @@ const ic=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 2
 /* ---------- 資料 ---------- */
 const defCats=()=>[{name:'書',verb:'讀'},{name:'劇／電影',verb:'看'},{name:'遊戲',verb:'玩'}];
 const defTags=()=>[{name:'一般',color:'#6f8fb0'},{name:'工作',color:'#8a78b8'},{name:'醫療',color:'#d0707f'},{name:'旅行',color:'#4f9d8a'},{name:'展覽',color:'#c99a3d'}];
-const defaults=()=>({todos:[],todoLog:{},goals:[],wishes:[],earn:[],yearly:[],events:[],tags:defTags(),period:{days:[],bloat:[]},trips:[],backlog:[],food:[],cats:defCats(),packTpl:[],settings:{lastBackup:'',tx:'',acc:''}});
+const defaults=()=>({todos:[],todoLog:{},goals:[],wishes:[],earn:[],yearly:[],events:[],tags:defTags(),period:{days:[],bloat:[]},trips:[],backlog:[],food:[],plans:[],cats:defCats(),packTpl:[],settings:{lastBackup:'',tx:'',acc:''}});
 function normTrip(t){
   t.days=t.days||[];t.details=Object.assign({lodging:[],transport:[],buy:[],proxy:[],flights:[],packing:[]},t.details||{});
   t.days.forEach((d,i)=>{if(d.date==null)d.date=isDate(t.start)?addDays(t.start,i):'';if(d.city==null)d.city='';d.items=d.items||[];});
@@ -209,7 +221,7 @@ function normalize(o){
   d.goals=Array.isArray(d.goals)?d.goals:[];
   d.events.forEach(e=>{e.skip=e.skip||[];e.until=e.until||'';e.wdays=Array.isArray(e.wdays)?e.wdays:[];});
   d.todos.forEach(t=>{t.subs=Array.isArray(t.subs)?t.subs:[];});
-  d.backlog=Array.isArray(d.backlog)?d.backlog:[];d.food=Array.isArray(d.food)?d.food:[];d.cats=(Array.isArray(d.cats)&&d.cats.length)?d.cats:defCats();d.packTpl=Array.isArray(d.packTpl)?d.packTpl:[];
+  d.backlog=Array.isArray(d.backlog)?d.backlog:[];d.food=Array.isArray(d.food)?d.food:[];d.plans=Array.isArray(d.plans)?d.plans:[];d.cats=(Array.isArray(d.cats)&&d.cats.length)?d.cats:defCats();d.packTpl=Array.isArray(d.packTpl)?d.packTpl:[];
   return d;
 }
 function load(){
@@ -265,7 +277,7 @@ function copyText(txt,ta){try{navigator.clipboard.writeText(txt).then(()=>toast(
 
 /* ---------- 狀態 ---------- */
 let tab='home',CAL={y:new Date().getFullYear(),m:new Date().getMonth()},SEL=TODAY(),TRIP=null,TDAY=null,YM=new Date().getMonth()+1;
-let YY=null,GY=null,TMODE='daily',TOPEN={},BCAT='全部',BSHOW='todo',FSHOW='want',FAREA='全部',FCUI='全部',FSORT='最新',CALDIR='';
+let YY=null,GY=null,TMODE='daily',TOPEN={},BCAT='全部',BSHOW='todo',CALV='month',CALSUB='day',FSHOW='want',FAREA='全部',FCUI='全部',FSORT='最新',CALDIR='';
 const curY=()=>YY||new Date().getFullYear(),curG=()=>GY||new Date().getFullYear();
 function yearList(extra){const cy=new Date().getFullYear(),st=new Set();for(let y=cy-1;y<=cy+3;y++)st.add(y);extra.forEach(y=>{if(y)st.add(Number(y));});return[...st].sort((a,b)=>a-b);}
 function yearBtns(sel,act,years){return '<div class="yrs">'+years.map(y=>`<button class="yb ${y===sel?'on':''}" data-a="${act}" data-y="${y}">${y}</button>`).join('')+'</div>';}
@@ -492,9 +504,10 @@ const views={
 food(){return foodView();},
 home(){
   const now=new Date(),t=TODAY(),pi=periodInfo();
-  let h=`<div class="row between"><div><div class="k">${now.getFullYear()}<span class="beta">測試版 v0.6</span></div><h1>${now.getMonth()+1}月${now.getDate()}日 週${wdc(now)}</h1></div><button class="ib" data-a="settings">${ic('gear',22)}</button></div>`;
+  let h=`<div class="row between"><div><div class="k">${now.getFullYear()}<span class="beta">測試版 v0.7</span></div><h1>${now.getMonth()+1}月${now.getDate()}日 週${wdc(now)}</h1></div><button class="ib" data-a="settings">${ic('gear',22)}</button></div>`;
   const tl=D.todos.filter(x=>todoActive(x,t)).sort((a,b)=>isDone(a,t)-isDone(b,t));
   h+='<h2>今天的待辦</h2>'+(tl.length?tl.map(todoRow).join(''):'<div class="card empty">今天沒有待辦</div>');
+  h+=planBox('day',t,'今日計劃');
   const up=upcomingEvents(30);
   h+='<h2>近期注意（30 天內）</h2><div class="card">';
   h+=up.length?up.map(en=>{const e=en.e;return `<div class="item" data-a="goDay" data-d="${en.ds}"><div class="row"><span class="sub" style="width:84px;flex:none">${md(en.ds).replace('-','/')} 週${wdc(parseYmd(en.ds))}${e.time?'<br>'+esc(e.time):''}</span><div class="grow">${tagChip(e.tag)}${e.repeat?`<span class="chip">${repLabel(e)}</span>`:''}${esc(e.title)}${en.len>1?`<div class="sub">${md(en.start).replace('-','/')}～${md(en.end).replace('-','/')}</div>`:''}</div></div></div>`;}).join(''):'<div class="empty">沒有已登記的行程</div>';
@@ -506,26 +519,7 @@ home(){
     h+=`<div class="card"><b>${yy!==cy?yy+' 年 ':''}${m} 月</b>`+(l.length?l.map(y=>`<div class="item"><span class="chip">${esc(y.type)}</span>${esc(y.title)} ${y.day?`<span class="sub">${y.day}日</span>`:''}${y.note?`<div class="sub">${esc(y.note)}</div>`:''}</div>`).join(''):'<div class="sub">沒有登記</div>')+'</div>';});
   return h;
 },
-cal(){
-  const{y,m}=CAL,pi=periodInfo(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),t=TODAY(),rows=Math.ceil((first+dim)/7);
-  let h=`<form class="qf" id="qf"><input id="qi" placeholder="12/29 14:00 手術 #醫療" autocomplete="off"><button class="btn" type="submit">${ic('plus',16)}加入</button><button class="ib" type="button" data-a="calHelp" aria-label="一句話怎麼寫">${ic('info',24)}</button></form>`;
-  h+=`<div class="cw ${CALDIR}" id="cw"><div class="row between" style="margin-bottom:4px"><button class="ib" data-a="calPrev">${ic('chevL')}</button><div class="row0" style="align-items:center"><button class="ym" data-a="pickYM">${y} 年</button><button class="ym" data-a="pickYM">${m+1} 月</button></div><button class="ib" data-a="calNext">${ic('chevR')}</button></div><div class="grid" style="grid-template-rows:auto repeat(${rows},minmax(0,1fr))">`+[...WD].map(x=>`<div class="h">${x}</div>`).join('');
-  for(let i=0;i<first;i++)h+='<div></div>';
-  for(let d=1;d<=dim;d++){const ds=y+'-'+pad(m+1)+'-'+pad(d);
-    const evs=eventsOn(ds),yrs=D.yearly.filter(z=>z.year===y&&z.month===m+1&&z.day===d);
-    const items=[...yrs.map(z=>({t:z.title,c:'#c99a3d'})),...evs.map(en=>({t:en.e.title,c:tagColor(en.e.tag)}))];
-    const c=['cell',ds===t?'td':'',ds===SEL?'sel':'',pi.set.has(ds)?'per':'',(!pi.set.has(ds)&&pi.pred.has(ds))?'pred':''].join(' ');
-    const lab=items.slice(0,2).map(x=>`<span class="ev" style="--c:${x.c}">${esc(x.t)}</span>`).join('')+(items.length>2?`<span class="more">+${items.length-2}</span>`:'');
-    h+=`<div class="${c}" data-a="day" data-d="${ds}"><span class="dn">${d}</span>${pi.bl.has(ds)?'<u class="bm"></u>':''}${lab?`<div class="evs">${lab}</div>`:''}</div>`;}
-  h+='</div></div>';
-  const evs=eventsOn(SEL),sp=parseYmd(SEL),yrs=D.yearly.filter(z=>z.year===sp.getFullYear()&&z.month===sp.getMonth()+1&&z.day===sp.getDate());
-  h+=`<div class="card daycard"><div class="row between"><b>${md(SEL).replace('-','/')} 週${wdc(sp)}</b><button class="btn sm" data-a="evAdd">${ic('plus',14)}行程</button></div><div class="dlist">`;
-  yrs.forEach(z=>h+=`<div class="item"><span class="chip">${esc(z.type)}</span>${esc(z.title)}</div>`);
-  evs.forEach(e=>h+=eventRow(e));
-  if(!evs.length&&!yrs.length)h+='<div class="sub" style="padding:6px 0">這天沒有行程</div>';
-  h+=`</div><div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm ${pi.set.has(SEL)?'ghost':''}" data-a="perToggle">${pi.set.has(SEL)?'取消月經日':'標記月經日'}</button><button class="btn sm ${pi.bl.has(SEL)?'ghost':''}" style="${pi.bl.has(SEL)?'':'background:var(--bloat)'}" data-a="bloatToggle">${pi.bl.has(SEL)?'取消胸漲日':'標記胸漲日'}</button></div></div>`;
-  return h;
-},
+cal(){return calMain();},
 todo(){
   const t=TODAY();
   let h=`<h1>待辦</h1><div class="seg"><button class="${TMODE==='daily'?'on':''}" data-a="tmode" data-m="daily">日常待辦</button><button class="${TMODE==='goal'?'on':''}" data-a="tmode" data-m="goal">年度目標</button><button class="${TMODE==='backlog'?'on':''}" data-a="tmode" data-m="backlog">想讀想看</button></div>`;
@@ -674,7 +668,7 @@ function tripDetail(t){
 /* ---------- 渲染 ---------- */
 function render(){
   applyTheme();
-  $('#app').classList.toggle('calfit',tab==='cal');
+  $('#app').classList.toggle('calfit',tab==='cal'&&CALV==='month');
   $('#app').innerHTML=views[tab]();
   $('#nav').innerHTML=TABS.map(x=>`<button class="${tab===x[0]?'on':''}" data-tab="${x[0]}">${ic(x[1],22)}${x[2]}</button>`).join('');
 }
@@ -759,17 +753,105 @@ function askDel(e,start){
     else if(o==='all'){D.events=D.events.filter(x=>x.id!==e.id);save();ov.remove();render();toast('已刪除整個系列');}
     else ov.remove();});
 }
+const wkStart=ds=>addDays(ds,-parseYmd(ds).getDay());
+const ymKey=(y,m)=>y+'-'+pad(m+1);
+const planOf=(sc,k)=>D.plans.filter(p=>p.scope===sc&&p.key===k);
+const pcount=(sc,k)=>{const l=planOf(sc,k);return[l.filter(x=>x.done).length,l.length];};
+const PLAB={day:'日計劃',week:'週計劃',month:'月計劃',year:'年計劃'};
+function setSel(ds){SEL=ds;const p=parseYmd(ds);CAL={y:p.getFullYear(),m:p.getMonth()};}
+const planRows=(sc,k)=>planOf(sc,k).map(p=>`<div class="dr"><button class="chk sm ${p.done?'on':''}" data-a="pchk" data-id="${p.id}">${p.done?ic('check',13):''}</button><div class="grow ${p.done?'done':''}" data-a="pedit" data-id="${p.id}">${esc(p.text)}</div></div>`).join('');
+function planBox(sc,k,title){
+  const[d,n]=pcount(sc,k);
+  return `<div class="card"><div class="row between" style="flex-wrap:nowrap"><b>${esc(title)}${n?` <span class="sub">${d}/${n}</span>`:''}</b><button class="btn sm" data-a="padd" data-sc="${sc}" data-k="${k}">${ic('plus',14)}計劃</button></div>${n?planRows(sc,k):'<div class="sub" style="padding:6px 0">還沒有計劃，按右上角新增</div>'}</div>`;
+}
+function planForm(sc,k,p){
+  const n=!p;
+  openForm({title:(n?'新增':'編輯')+PLAB[sc],fields:[n?{k:'text',label:'內容（一行一個，可一次新增多項）',type:'textarea',rows:4,val:'',req:1}:{k:'text',label:'內容',val:p.text,req:1}],
+    onSave:v=>{if(n){v.text.split('\n').map(x=>x.trim()).filter(Boolean).forEach(tx=>D.plans.push({id:uid(),scope:sc,key:k,text:tx,done:false}));}else p.text=v.text;},
+    onDelete:n?null:()=>{D.plans=D.plans.filter(x=>x.id!==p.id);}});
+}
+const markDots=(pi,ds)=>(pi.set.has(ds)?'<i class="mk p" title="月經日"></i>':(pi.pred.has(ds)?'<i class="mk pr" title="預估月經"></i>':''))+(pi.bl.has(ds)?'<i class="mk b" title="胸漲日"></i>':'');
+const navRow=mid=>`<div class="row between" style="margin-bottom:4px"><button class="ib" data-a="calPrev">${ic('chevL')}</button>${mid}<button class="ib" data-a="calNext">${ic('chevR')}</button></div>`;
+const cycBtns=pi=>`<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm ${pi.set.has(SEL)?'ghost':''}" data-a="perToggle">${pi.set.has(SEL)?'取消月經日':'標記月經日'}</button><button class="btn sm ${pi.bl.has(SEL)?'ghost':''}" style="${pi.bl.has(SEL)?'':'background:var(--bloat)'}" data-a="bloatToggle">${pi.bl.has(SEL)?'取消胸漲日':'標記胸漲日'}</button></div>`;
+function calMain(){
+  let h=`<form class="qf" id="qf"><input id="qi" placeholder="12/29 14:00 手術 #醫療" autocomplete="off"><button class="btn" type="submit">${ic('plus',16)}加入</button><button class="ib" type="button" data-a="calHelp" aria-label="說明">${ic('info',24)}</button></form>`;
+  h+=`<div class="row" style="align-items:center;margin-bottom:6px;flex-wrap:nowrap"><div class="seg" style="flex:1;margin:0">${[['day','日'],['week','週'],['month','月'],['year','年']].map(([k,l])=>`<button class="${CALV===k?'on':''}" data-a="cview" data-v="${k}">${l}</button>`).join('')}</div><button class="btn sm ghost" data-a="calToday">今天</button></div>`;
+  return h+({day:dayView,week:weekView,year:yearView,month:monthView}[CALV]||monthView)();
+}
+function monthView(){
+  const{y,m}=CAL,pi=periodInfo(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),t=TODAY(),rows=Math.ceil((first+dim)/7),mk=ymKey(y,m);
+  let h=`<div class="cw ${CALDIR}" id="cw"><div class="row between" style="margin-bottom:4px"><button class="ib" data-a="calPrev">${ic('chevL')}</button><div class="row0" style="align-items:center"><button class="ym" data-a="pickYM">${y} 年</button><button class="ym" data-a="pickYM">${m+1} 月</button></div><button class="ib" data-a="calNext">${ic('chevR')}</button></div><div class="grid" style="grid-template-rows:auto repeat(${rows},minmax(0,1fr))">`+[...WD].map(x=>`<div class="h">${x}</div>`).join('');
+  for(let i=0;i<first;i++)h+='<div></div>';
+  for(let d=1;d<=dim;d++){const ds=y+'-'+pad(m+1)+'-'+pad(d);
+    const evs=eventsOn(ds),yrs=D.yearly.filter(z=>z.year===y&&z.month===m+1&&z.day===d);
+    const items=[...yrs.map(z=>({t:z.title,c:'#c99a3d'})),...evs.map(en=>({t:en.e.title,c:tagColor(en.e.tag)}))];
+    const c=['cell',ds===t?'td':'',ds===SEL?'sel':'',pi.set.has(ds)?'per':'',(!pi.set.has(ds)&&pi.pred.has(ds))?'pred':''].join(' ');
+    const lab=items.slice(0,2).map(x=>`<span class="ev" style="--c:${x.c}">${esc(x.t)}</span>`).join('')+(items.length>2?`<span class="more">+${items.length-2}</span>`:'');
+    h+=`<div class="${c}" data-a="day" data-d="${ds}"><span class="dn">${d}</span>${pi.bl.has(ds)?'<u class="bm"></u>':''}${lab?`<div class="evs">${lab}</div>`:''}</div>`;}
+  h+='</div></div>';
+  const evs=eventsOn(SEL),sp=parseYmd(SEL),yrs=D.yearly.filter(z=>z.year===sp.getFullYear()&&z.month===sp.getMonth()+1&&z.day===sp.getDate());
+  const sub=CALSUB,[pd,pt]=pcount('month',mk);
+  const chip=(k,l)=>`<button class="cat ${sub===k?'on':''}" style="padding:4px 10px;font-size:13px" data-a="csub" data-s="${k}">${l}</button>`;
+  h+=`<div class="card daycard"><div class="row between" style="flex-wrap:nowrap;gap:6px"><div class="row0" style="gap:4px;flex-wrap:nowrap">${chip('day',md(SEL)+' 週'+wdc(sp))}${chip('month','月計劃'+(pt?' '+pd+'/'+pt:''))}</div><div class="row0" style="gap:4px;flex-wrap:nowrap">${sub==='day'?`<button class="btn sm" data-a="evAdd">+行程</button><button class="btn sm ghost" data-a="padd" data-sc="day" data-k="${SEL}">+計劃</button>`:`<button class="btn sm" data-a="padd" data-sc="month" data-k="${mk}">+計劃</button>`}</div></div><div class="dlist">`;
+  if(sub==='day'){
+    yrs.forEach(z=>h+=`<div class="item"><span class="chip">${esc(z.type)}</span>${esc(z.title)}</div>`);
+    evs.forEach(e=>h+=eventRow(e));
+    if(!evs.length&&!yrs.length)h+='<div class="sub" style="padding:6px 0">這天沒有行程</div>';
+    const[dd,dn]=pcount('day',SEL);
+    if(dn)h+=`<div class="sub" style="margin-top:8px">當日計劃 ${dd}/${dn}</div>`+planRows('day',SEL);
+  }else h+=pt?planRows('month',mk):'<div class="sub" style="padding:6px 0">這個月還沒有計劃</div>';
+  h+='</div>'+cycBtns(pi)+'</div>';
+  return h;
+}
+function dayView(){
+  const sp=parseYmd(SEL),pi=periodInfo(),t=TODAY(),evs=eventsOn(SEL),yrs=D.yearly.filter(z=>z.year===sp.getFullYear()&&z.month===sp.getMonth()+1&&z.day===sp.getDate());
+  let h=`<div class="cw ${CALDIR}" id="cw">`+navRow(`<div style="text-align:center"><b style="font-size:19px">${sp.getMonth()+1}/${sp.getDate()} 週${wdc(sp)}</b>${SEL===t?' <span class="chip">今天</span>':''}<div class="sub">${markDots(pi,SEL)}${pi.set.has(SEL)?'月經日 ':(pi.pred.has(SEL)?'預估月經 ':'')}${pi.bl.has(SEL)?'胸漲日':''}</div></div>`);
+  h+=`<div class="card"><div class="row between" style="flex-wrap:nowrap"><b>行程</b><button class="btn sm" data-a="evAdd">${ic('plus',14)}行程</button></div>`;
+  yrs.forEach(z=>h+=`<div class="item"><span class="chip">${esc(z.type)}</span>${esc(z.title)}</div>`);
+  evs.forEach(e=>h+=eventRow(e));
+  if(!evs.length&&!yrs.length)h+='<div class="sub" style="padding:6px 0">這天沒有行程</div>';
+  h+='</div>'+planBox('day',SEL,'日計劃');
+  if(SEL===t){const tl=D.todos.filter(x=>todoActive(x,t)).sort((a,b)=>isDone(a,t)-isDone(b,t));h+='<h2>今天的待辦</h2>'+(tl.length?tl.map(todoRow).join(''):'<div class="card empty">今天沒有待辦</div>');}
+  h+=`<div class="card"><b>週期標記</b>${cycBtns(pi)}</div></div>`;
+  return h;
+}
+function weekView(){
+  const ws=wkStart(SEL),we=addDays(ws,6),t=TODAY(),pi=periodInfo();
+  let h=`<div class="cw ${CALDIR}" id="cw">`+navRow(`<b style="font-size:17px">${md(ws)} – ${md(we)}</b>`)+planBox('week',ws,'週計劃');
+  for(let i=0;i<7;i++){const ds=addDays(ws,i),p=parseYmd(ds),evs=eventsOn(ds),yrs=D.yearly.filter(z=>z.year===p.getFullYear()&&z.month===p.getMonth()+1&&z.day===p.getDate()),[dd,dn]=pcount('day',ds);
+    const lines=yrs.map(z=>`<div class="wkev"><span class="ev" style="--c:#c99a3d">${esc(z.title)}</span></div>`).join('')+evs.map(en=>`<div class="wkev"><span class="ev" style="--c:${tagColor(en.e.tag)}">${en.e.time?esc(en.e.time)+' ':''}${esc(en.e.title)}</span></div>`).join('');
+    h+=`<div class="card wkrow ${ds===t?'td':''}" data-a="goDayV" data-d="${ds}"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="width:64px;flex:none"><b>週${WD[i]}</b> <span class="sub">${md(ds)}</span><div>${markDots(pi,ds)}</div></div><div class="grow">${lines||'<span class="sub">—</span>'}${dn?`<div class="sub">計劃 ${dd}/${dn}</div>`:''}</div></div></div>`;}
+  return h+'</div>';
+}
+function yearView(){
+  const y=CAL.y,pi=periodInfo(),t=TODAY();
+  let h=`<div class="cw ${CALDIR}" id="cw">`+navRow(`<button class="ym" data-a="pickYM">${y} 年</button>`);
+  h+='<div class="card"><b>全年週期總覽</b><div class="ystrip" style="margin-top:8px"><span></span>'+Array.from({length:31},(_,i)=>`<span class="yh">${[1,5,10,15,20,25,31].includes(i+1)?i+1:''}</span>`).join('');
+  for(let m=0;m<12;m++){const dim=daysIn(y,m);h+=`<button class="yl" data-a="ymgo" data-m="${m}">${m+1}月</button>`;
+    for(let d=1;d<=31;d++){if(d>dim){h+='<span></span>';continue;}const ds=y+'-'+pad(m+1)+'-'+pad(d);
+      h+=`<span class="yc ${pi.set.has(ds)?'p':''} ${pi.bl.has(ds)?'b':''} ${(!pi.set.has(ds)&&pi.pred.has(ds))?'pr':''} ${ds===t?'t':''}"></span>`;}}
+  h+='</div><div class="sub" style="margin-top:8px"><i class="mk p"></i>月經日　<i class="mk b"></i>胸漲日　<i class="mk pr"></i>預估月經　外框＝今天。點月份看該月月曆。</div></div>';
+  h+=planBox('year',String(y),y+' 全年計劃');
+  const mp=[];for(let m=0;m<12;m++){const k=ymKey(y,m),l=planOf('month',k);if(l.length)mp.push([m,l]);}
+  h+='<div class="card"><b>各月計劃</b>'+(mp.length?mp.map(([m,l])=>{const d=l.filter(x=>x.done).length;return `<div class="item" data-a="ymgo" data-m="${m}"><b>${m+1}月</b> <span class="sub">${d}/${l.length}</span><div class="sub">${l.slice(0,3).map(x=>esc(x.text)).join('、')}${l.length>3?'…':''}</div></div>`;}).join(''):'<div class="sub" style="padding:6px 0">月計劃請到「月」視圖下方的「月計劃」新增</div>')+'</div>';
+  return h+'</div>';
+}
 function calHelp(){
   const pi=periodInfo();
-  viewSheet('行事曆說明',`<div class="hlp"><h4>一句話新增，可以這樣寫</h4><ul><li>12/29 14:00 手術</li><li>12/10到12/12 日本（連續多天）</li><li>每年1月10號 媽媽生日</li><li>每月5號 繳卡費</li><li>每週三 20:00 英文課</li><li>11/1到12/30 每週一 運動（只在期間內的週一）</li><li>11/1到12/30 每週一三五 運動</li><li>最後加 #標籤 可指定標籤（可省略）</li></ul><p>沒寫日期時，會加在目前選的那一天。</p><h4>格子上的符號</h4><ul><li>粉色底＝月經日</li><li>右上紫點＝胸漲日</li><li>虛線框＝預估月經</li><li>格子內彩色條＝行程（依標籤色），金色＝年度大事；每格只顯示前兩項，其餘顯示 +數字，點該天可看全部</li></ul><h4>週期預估</h4><p>${pi.cycle?`平均 ${pi.cycle} 天、經期約 ${pi.len} 天，下次約 ${md(pi.next).replace('-','/')}。依 ${pi.basedOn} 次開始日估算，僅為紀錄參考，非醫療建議。`:`目前記錄 ${pi.basedOn} 次月經開始日；至少記錄 2 次後，才會用你的實際平均估算下次日期。`}胸漲日只做標記，不會預測。</p></div>`);
+  viewSheet('行事曆說明',`<div class="hlp"><h4>一句話新增，可以這樣寫</h4><ul><li>12/29 14:00 手術</li><li>12/10到12/12 日本（連續多天）</li><li>每年1月10號 媽媽生日</li><li>每月5號 繳卡費</li><li>每週三 20:00 英文課</li><li>11/1到12/30 每週一 運動（只在期間內的週一）</li><li>11/1到12/30 每週一三五 運動</li><li>最後加 #標籤 可指定標籤（可省略）</li></ul><p>沒寫日期時，會加在目前選的那一天。</p><h4>日／週／月／年</h4><ul><li>上方可切換四種檢視，左右滑動換日／週／月／年</li><li>每一層都有可打字、可打勾的計劃清單；月計劃在月視圖下方卡片切換，年計劃在年視圖</li></ul><h4>格子上的符號</h4><ul><li>粉色底＝月經日</li><li>右上紫點＝胸漲日</li><li>虛線框＝預估月經</li><li>格子內彩色條＝行程（依標籤色），金色＝年度大事；每格只顯示前兩項，其餘顯示 +數字，點該天可看全部</li></ul><h4>週期預估</h4><p>${pi.cycle?`平均 ${pi.cycle} 天、經期約 ${pi.len} 天，下次約 ${md(pi.next).replace('-','/')}。依 ${pi.basedOn} 次開始日估算，僅為紀錄參考，非醫療建議。`:`目前記錄 ${pi.basedOn} 次月經開始日；至少記錄 2 次後，才會用你的實際平均估算下次日期。`}胸漲日只做標記，不會預測。</p></div>`);
 }
-function calMove(n){CAL.m+=n;if(CAL.m<0){CAL.m=11;CAL.y--;}if(CAL.m>11){CAL.m=0;CAL.y++;}CALDIR=n>0?'l':'r';render();CALDIR='';}
+function calMove(n){
+  if(CALV==='day')setSel(addDays(SEL,n));
+  else if(CALV==='week')setSel(addDays(SEL,7*n));
+  else if(CALV==='year')CAL.y+=n;
+  else{CAL.m+=n;if(CAL.m<0){CAL.m=11;CAL.y--;}if(CAL.m>11){CAL.m=0;CAL.y++;}}
+  CALDIR=n>0?'l':'r';render();CALDIR='';}
 function monthPicker(){
   const ov=sheet(`<h3>跳到某年某月</h3><div class="row" style="justify-content:center;margin-bottom:12px;flex-wrap:nowrap"><button type="button" class="btn ghost pm" data-yd="-1">−</button><input id="ypk" type="number" inputmode="numeric" min="1970" max="2100" value="${CAL.y}" style="width:120px;text-align:center;font-size:22px;font-weight:700"><button type="button" class="btn ghost pm" data-yd="1">＋</button></div><div class="sub" style="text-align:center;margin-bottom:8px">先改年份（可直接輸入），再點月份</div><div class="mgrid">${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<button type="button" class="mc ${m===CAL.m+1?'sel':''}" data-pm="${m}">${m}月</button>`).join('')}</div><div class="row0" style="justify-content:space-between"><button type="button" class="btn ghost" data-today>回到今天</button><button type="button" class="btn ghost" data-x>關閉</button></div>`);
   const yin=ov.querySelector('#ypk'),gy=()=>{const v=parseInt(yin.value,10);return(v>=1970&&v<=2100)?v:CAL.y;};
   ov.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.yd)yin.value=Math.min(2100,Math.max(1970,gy()+Number(b.dataset.yd)));
-    else if(b.dataset.pm){CAL={y:gy(),m:Number(b.dataset.pm)-1};ov.remove();render();}
+    else if(b.dataset.pm){CAL={y:gy(),m:Number(b.dataset.pm)-1};CALV='month';ov.remove();render();}
     else if(b.dataset.today!==undefined){const nw=new Date();CAL={y:nw.getFullYear(),m:nw.getMonth()};SEL=TODAY();ov.remove();render();}
     else if(b.dataset.x!==undefined)ov.remove();});
 }
@@ -923,7 +1005,7 @@ document.addEventListener('click',e=>{
   const trip=D.trips.find(x=>x.id===TRIP),day=trip&&trip.days.find(x=>x.id===TDAY);
   switch(a){
     case 'settings':openSettings();break;
-    case 'goDay':SEL=el.dataset.d;{const p=parseYmd(SEL);CAL={y:p.getFullYear(),m:p.getMonth()};}tab='cal';render();scrollTo(0,0);break;
+    case 'goDay':setSel(el.dataset.d);CALV='day';tab='cal';render();scrollTo(0,0);break;
     case 'tchk':toggleTodo(id);break;
     case 'tAdd':tdForm();break;
     case 'tedit':tdForm(find(D.todos));break;
@@ -969,6 +1051,14 @@ document.addEventListener('click',e=>{
     case 'dtEdit':detailForm(trip,el.dataset.sec,trip.details[el.dataset.sec].find(x=>x.id===id));break;
     case 'dtChk':{const it=trip.details[el.dataset.sec].find(x=>x.id===id);it.done=!it.done;save();render();break;}
     case 'pickYM':monthPicker();break;
+    case 'cview':{const v=el.dataset.v;if((v==='day'||v==='week')&&CALV!=='day'&&CALV!=='week'){const k=ymKey(CAL.y,CAL.m);if(SEL.slice(0,7)!==k){const nw=new Date();SEL=(nw.getFullYear()===CAL.y&&nw.getMonth()===CAL.m)?TODAY():k+'-01';}}CALV=v;render();scrollTo(0,0);break;}
+    case 'calToday':setSel(TODAY());render();break;
+    case 'csub':CALSUB=el.dataset.s;render();break;
+    case 'padd':planForm(el.dataset.sc,el.dataset.k);break;
+    case 'pedit':{const p=find(D.plans);planForm(p.scope,p.key,p);break;}
+    case 'pchk':{const p=find(D.plans);p.done=!p.done;save();render();break;}
+    case 'ymgo':CAL={y:CAL.y,m:Number(el.dataset.m)};CALV='month';render();scrollTo(0,0);break;
+    case 'goDayV':setSel(el.dataset.d);CALV='day';render();scrollTo(0,0);break;
     case 'calHelp':calHelp();break;
     case 'fshow':FSHOW=el.dataset.s;render();break;
     case 'fAdd':fForm();break;
