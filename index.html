@@ -157,6 +157,18 @@ input[type=color]{width:44px;height:36px;padding:2px;flex:none}
 .yc.p.b{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 65%,transparent) 50%,var(--bloat) 50%)}
 .yc.pr{box-shadow:inset 0 0 0 1.5px var(--acc);background:none}
 .yc.t{outline:2px solid var(--tx);outline-offset:0}
+.mhead{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.mhead .h{font-size:12px;color:var(--sub);padding:4px 0}
+.wks{display:grid;gap:5px;padding-bottom:4px}
+#app.calfit .wks{flex:1 1 auto;min-height:0}
+.wk{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;min-height:0;text-align:center}
+.evs{margin-top:calc(var(--lanes,0)*12px + 1px)}
+.mb{position:absolute;top:calc(21px + var(--l)*12px);height:11px;margin:0;pointer-events:none;z-index:2;background:color-mix(in srgb,var(--c) 40%,transparent);border-left:2px solid var(--c);border-radius:3px;font-size:9px;line-height:11px;color:var(--tx);overflow:hidden;white-space:nowrap;padding:0 3px;text-align:left}
+.mb.cl{border-left:0;border-radius:0 3px 3px 0}.mb.cr{border-radius:3px 0 0 3px}.mb.cl.cr{border-radius:0}
+.wpb{position:absolute;bottom:-4px;height:3px;border-radius:2px;background:var(--acc);pointer-events:none;z-index:2}
+.wpb.fin{opacity:.3}
+.cell .mo{position:absolute;left:4px;top:3px;font-size:9px;line-height:1.2;color:var(--sub);font-weight:600}
+#app.calfit .daycard{height:clamp(150px,27vh,250px);height:clamp(150px,27dvh,250px);max-height:none}
 </style>
 </head>
 <body>
@@ -185,6 +197,7 @@ info:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 todo:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 16h8"/>',
 flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
 fork:'<path d="M7 3v7M4.5 3v4.5a2.5 2.5 0 005 0V3M7 10v11"/><path d="M17 3c-2.2 1.8-2.8 5-2.8 8h2.8v10"/>',
 bag:'<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8a3 3 0 016 0"/>',
 plane:'<path d="M21 3L3 11l7 3 3 7 8-18z"/>',
@@ -204,9 +217,10 @@ Object.assign(ICONS,{trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M
 const ic=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||''}</svg>`;
 
 /* ---------- 資料 ---------- */
+const defPcats=()=>[{id:'c_food',name:'餐廳',typeLabel:'料理類型',verb:'吃',rating:true,detail:true},{id:'c_spot',name:'景點',typeLabel:'特色',verb:'逛',rating:true,detail:false},{id:'c_shop',name:'小店',typeLabel:'品項',verb:'逛',rating:true,detail:false}];
 const defCats=()=>[{name:'書',verb:'讀'},{name:'劇／電影',verb:'看'},{name:'遊戲',verb:'玩'}];
 const defTags=()=>[{name:'一般',color:'#6f8fb0'},{name:'工作',color:'#8a78b8'},{name:'醫療',color:'#d0707f'},{name:'旅行',color:'#4f9d8a'},{name:'展覽',color:'#c99a3d'}];
-const defaults=()=>({todos:[],todoLog:{},goals:[],wishes:[],earn:[],yearly:[],events:[],tags:defTags(),period:{days:[],bloat:[]},trips:[],backlog:[],food:[],plans:[],cats:defCats(),packTpl:[],settings:{lastBackup:'',tx:'',acc:''}});
+const defaults=()=>({todos:[],todoLog:{},goals:[],wishes:[],earn:[],yearly:[],events:[],tags:defTags(),period:{days:[],bloat:[]},trips:[],backlog:[],places:[],pcats:defPcats(),plans:[],cats:defCats(),packTpl:[],settings:{lastBackup:'',tx:'',acc:''}});
 function normTrip(t){
   t.days=t.days||[];t.details=Object.assign({lodging:[],transport:[],buy:[],proxy:[],flights:[],packing:[]},t.details||{});
   t.days.forEach((d,i)=>{if(d.date==null)d.date=isDate(t.start)?addDays(t.start,i):'';if(d.city==null)d.city='';d.items=d.items||[];});
@@ -221,7 +235,9 @@ function normalize(o){
   d.goals=Array.isArray(d.goals)?d.goals:[];
   d.events.forEach(e=>{e.skip=e.skip||[];e.until=e.until||'';e.wdays=Array.isArray(e.wdays)?e.wdays:[];});
   d.todos.forEach(t=>{t.subs=Array.isArray(t.subs)?t.subs:[];});
-  d.backlog=Array.isArray(d.backlog)?d.backlog:[];d.food=Array.isArray(d.food)?d.food:[];d.plans=Array.isArray(d.plans)?d.plans:[];d.cats=(Array.isArray(d.cats)&&d.cats.length)?d.cats:defCats();d.packTpl=Array.isArray(d.packTpl)?d.packTpl:[];
+  d.backlog=Array.isArray(d.backlog)?d.backlog:[];d.pcats=(Array.isArray(d.pcats)&&d.pcats.length)?d.pcats:defPcats();d.places=Array.isArray(d.places)?d.places:[];
+  if(Array.isArray(d.food)&&d.food.length){const fc=d.pcats.find(c=>c.id==='c_food')||d.pcats[0];d.food.forEach(f=>d.places.push({id:f.id,cat:fc.id,name:f.name,area:f.area||'',type:f.cuisine||'',addr:f.addr||'',link:f.link||'',note:f.note||'',status:f.status==='eaten'?'been':'want',date:f.date||'',rating:f.rating||0,taste:f.taste||0,env:f.env||0,price:f.price||0,review:f.review||'',addedAt:f.addedAt||''}));}
+  delete d.food;d.plans=Array.isArray(d.plans)?d.plans:[];d.cats=(Array.isArray(d.cats)&&d.cats.length)?d.cats:defCats();d.packTpl=Array.isArray(d.packTpl)?d.packTpl:[];
   return d;
 }
 function load(){
@@ -272,16 +288,17 @@ function openForm(o){
   ov.querySelector('[data-x]').onclick=()=>ov.remove();
   if(o.onDelete)ov.querySelector('[data-del]').onclick=()=>confirmBox('確定刪除？','刪除',()=>{o.onDelete();save();ov.remove();render();});
   ov.querySelector('form').onsubmit=e=>{e.preventDefault();try{const v={};o.fields.forEach(f=>{const el=ov.querySelector(`[name="${f.k}"]`);v[f.k]=f.type==='checkbox'?el.checked:el.value.trim();});if(o.onSave(v)!==false){ov.remove();save();render();}}catch(err){say('儲存失敗：'+err.message,4500);}};
+  return ov;
 }
 function copyText(txt,ta){try{navigator.clipboard.writeText(txt).then(()=>toast('已複製'),()=>{ta.select();document.execCommand('copy');toast('已複製');});}catch(e){ta.select();try{document.execCommand('copy');toast('已複製');}catch(_){toast('請長按文字手動複製');}}}
 
 /* ---------- 狀態 ---------- */
 let tab='home',CAL={y:new Date().getFullYear(),m:new Date().getMonth()},SEL=TODAY(),TRIP=null,TDAY=null,YM=new Date().getMonth()+1;
-let YY=null,GY=null,TMODE='daily',TOPEN={},BCAT='全部',BSHOW='todo',CALV='month',CALSUB='day',FSHOW='want',FAREA='全部',FCUI='全部',FSORT='最新',CALDIR='';
+let YY=null,GY=null,TMODE='daily',TOPEN={},BCAT='全部',BSHOW='todo',CALV='month',CALSUB='day',FSHOW='want',FCAT='all',FAREA='全部',FCUI='全部',FSORT='最新',CALDIR='';
 const curY=()=>YY||new Date().getFullYear(),curG=()=>GY||new Date().getFullYear();
 function yearList(extra){const cy=new Date().getFullYear(),st=new Set();for(let y=cy-1;y<=cy+3;y++)st.add(y);extra.forEach(y=>{if(y)st.add(Number(y));});return[...st].sort((a,b)=>a-b);}
 function yearBtns(sel,act,years){return '<div class="yrs">'+years.map(y=>`<button class="yb ${y===sel?'on':''}" data-a="${act}" data-y="${y}">${y}</button>`).join('')+'</div>';}
-const TABS=[['home','home','首頁'],['cal','cal','行事曆'],['todo','todo','待辦'],['year','flag','年度大事'],['wish','bag','想買'],['food','fork','餐廳'],['trip','plane','旅行']];
+const TABS=[['home','home','首頁'],['cal','cal','行事曆'],['todo','todo','待辦'],['year','flag','年度大事'],['wish','bag','想買'],['food','pin','想去'],['trip','plane','旅行']];
 const YTYPES=['展覽','報名','預購發貨','付款','其他'];
 const TTYPE={once:'單次',daily:'每天',range:'期間每天'};
 const TKEY={'單次':'once','每天':'daily','期間每天':'range'};
@@ -504,7 +521,7 @@ const views={
 food(){return foodView();},
 home(){
   const now=new Date(),t=TODAY(),pi=periodInfo();
-  let h=`<div class="row between"><div><div class="k">${now.getFullYear()}<span class="beta">測試版 v0.7</span></div><h1>${now.getMonth()+1}月${now.getDate()}日 週${wdc(now)}</h1></div><button class="ib" data-a="settings">${ic('gear',22)}</button></div>`;
+  let h=`<div class="row between"><div><div class="k">${now.getFullYear()}<span class="beta">測試版 v0.9</span></div><h1>${now.getMonth()+1}月${now.getDate()}日 週${wdc(now)}</h1></div><button class="ib" data-a="settings">${ic('gear',22)}</button></div>`;
   const tl=D.todos.filter(x=>todoActive(x,t)).sort((a,b)=>isDone(a,t)-isDone(b,t));
   h+='<h2>今天的待辦</h2>'+(tl.length?tl.map(todoRow).join(''):'<div class="card empty">今天沒有待辦</div>');
   h+=planBox('day',t,'今日計劃');
@@ -573,43 +590,68 @@ const gmUrl=f=>f.link||('https://www.google.com/maps/search/?api=1&query='+encod
 const gmDir=f=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent((f.name+' '+(f.addr||'')).trim());
 const starStr=n=>n?'★'.repeat(n)+'☆'.repeat(5-n):'';
 const foodSub=f=>[f.taste?'口味 '+f.taste:'',f.env?'環境 '+f.env:'',f.price?'價格 '+f.price:''].filter(Boolean).join(' · ');
-function foodPool(){return D.food.filter(f=>(FAREA==='全部'||f.area===FAREA)&&(FCUI==='全部'||f.cuisine===FCUI));}
+const pcatOf=id=>D.pcats.find(c=>c.id===id)||{id,name:'（已刪除的分類）',typeLabel:'類型',verb:'去',rating:true,detail:false};
+function foodPool(){return D.places.filter(f=>(FCAT==='all'||f.cat===FCAT)&&(FAREA==='全部'||f.area===FAREA)&&(FCUI==='全部'||f.type===FCUI));}
 function foodView(){
-  const uniq=k=>['全部',...new Set(D.food.map(f=>f[k]).filter(Boolean))];
-  if(!uniq('area').includes(FAREA))FAREA='全部';if(!uniq('cuisine').includes(FCUI))FCUI='全部';
+  if(FCAT!=='all'&&!D.pcats.some(c=>c.id===FCAT))FCAT='all';
+  const cur=FCAT==='all'?null:pcatOf(FCAT),vb=(cur&&cur.verb)||'去',tl=cur?cur.typeLabel:'類型';
+  const base=D.places.filter(f=>FCAT==='all'||f.cat===FCAT);
+  const uniq=(k,all)=>[all,...new Set(base.map(f=>f[k]).filter(Boolean))];
+  const aO=uniq('area','全部'),tO=uniq('type','全部');
+  if(!aO.includes(FAREA))FAREA='全部';if(!tO.includes(FCUI))FCUI='全部';
   const pool=foodPool(),nW=pool.filter(f=>f.status==='want').length,nE=pool.length-nW;
-  const opt=(a,v)=>a.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('');
-  let h=`<div class="seg"><button class="${FSHOW==='want'?'on':''}" data-a="fshow" data-s="want">想吃（${nW}）</button><button class="${FSHOW==='eaten'?'on':''}" data-a="fshow" data-s="eaten">吃過（${nE}）</button></div>`;
-  h+=`<div class="fsel"><select data-fsel="area" aria-label="地區">${opt(uniq('area'),FAREA)}</select><select data-fsel="cuisine" aria-label="類型">${opt(uniq('cuisine'),FCUI)}</select>${FSHOW==='eaten'?`<select data-fsel="sort" aria-label="排序">${opt(['最新','評分高→低'],FSORT)}</select>`:''}</div>`;
-  h+=`<div class="row" style="margin-bottom:10px"><button class="btn" data-a="fAdd">${ic('plus',16)}新增餐廳</button>${FSHOW==='want'?`<button class="btn ghost" data-a="fRand">隨機抽一間</button>`:''}</div>`;
+  const opt=(a,v,lab)=>a.map((o,i)=>`<option value="${esc(o)}" ${o===v?'selected':''}>${i===0?'全部'+lab:esc(o)}</option>`).join('');
+  let h='<div class="cats">'+[['all','全部'],...D.pcats.map(c=>[c.id,c.name])].map(([id,n])=>`<button class="cat ${id===FCAT?'on':''}" data-a="fcat" data-c="${esc(id)}">${esc(n)}</button>`).join('')+`<button class="cat add" data-a="fcAdd">${ic('plus',14)} 分類</button></div>`;
+  h+=`<div class="seg"><button class="${FSHOW==='want'?'on':''}" data-a="fshow" data-s="want">想${vb}（${nW}）</button><button class="${FSHOW==='been'?'on':''}" data-a="fshow" data-s="been">${vb}過（${nE}）</button></div>`;
+  h+=`<div class="fsel"><select data-fsel="area" aria-label="地區">${opt(aO,FAREA,'地區')}</select><select data-fsel="type" aria-label="${esc(tl)}">${opt(tO,FCUI,tl)}</select>${FSHOW==='been'?`<select data-fsel="sort" aria-label="排序">${['最新','評分高→低'].map(o=>`<option ${o===FSORT?'selected':''}>${o}</option>`).join('')}</select>`:''}</div>`;
+  h+=`<div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn" data-a="fAdd">${ic('plus',16)}新增</button>${FSHOW==='want'?`<button class="btn ghost" data-a="fRand">隨機抽一個</button>`:''}${cur?`<button class="btn sm ghost" data-a="fcEdit">編輯分類</button>`:''}</div>`;
   let list=pool.filter(f=>f.status===FSHOW);
-  if(FSHOW==='eaten')list.sort((a,b)=>FSORT==='最新'?(b.date||'').localeCompare(a.date||''):(b.rating||0)-(a.rating||0)||(b.date||'').localeCompare(a.date||''));
+  if(FSHOW==='been')list.sort((a,b)=>FSORT==='最新'?(b.date||'').localeCompare(a.date||''):(b.rating||0)-(a.rating||0)||(b.date||'').localeCompare(a.date||''));
   else list.sort((a,b)=>(b.addedAt||'').localeCompare(a.addedAt||''));
-  h+=list.length?list.map(f=>`<div class="card fcard"><div data-a="fedit" data-id="${f.id}"><div style="font-weight:700">${esc(f.name)}</div>${f.status==='eaten'&&f.rating?`<div class="stars">${starStr(f.rating)}</div>`:''}${f.status==='eaten'&&foodSub(f)?`<div class="sub">${foodSub(f)}</div>`:''}<div class="sub">${f.area?`<span class="chip">${esc(f.area)}</span>`:''}${f.cuisine?`<span class="chip">${esc(f.cuisine)}</span>`:''}${f.date&&f.status==='eaten'?md(f.date):''}</div>${f.addr?`<div class="sub">${esc(f.addr)}</div>`:''}${f.note?`<div class="sub">${esc(f.note)}</div>`:''}${f.review?`<div style="margin-top:4px;white-space:pre-wrap">${esc(f.review)}</div>`:''}</div><div class="acts"><a class="btn sm ghost" href="${esc(gmUrl(f))}" target="_blank" rel="noopener">${ic('ext',14)}開啟地圖</a><a class="btn sm ghost" href="${esc(gmDir(f))}" target="_blank" rel="noopener">${ic('compass',14)}導航</a>${f.status==='want'?`<button class="btn sm" data-a="fate" data-id="${f.id}">吃過了</button>`:''}</div></div>`).join(''):`<div class="empty">${FSHOW==='want'?'想吃的清單是空的':'還沒有吃過的紀錄'}</div>`;
+  h+=list.length?list.map(f=>{const c=pcatOf(f.cat),been=f.status==='been';
+    return `<div class="card fcard"><div data-a="fedit" data-id="${f.id}"><div style="font-weight:700">${esc(f.name)}</div>${been&&c.rating&&f.rating?`<div class="stars">${starStr(f.rating)}</div>`:''}${been&&c.detail&&foodSub(f)?`<div class="sub">${foodSub(f)}</div>`:''}<div class="sub">${FCAT==='all'?`<span class="chip">${esc(c.name)}</span>`:''}${f.area?`<span class="chip">${esc(f.area)}</span>`:''}${f.type?`<span class="chip">${esc(f.type)}</span>`:''}${f.date&&been?md(f.date):''}</div>${f.addr?`<div class="sub">${esc(f.addr)}</div>`:''}${f.note?`<div class="sub">${esc(f.note)}</div>`:''}${f.review?`<div style="margin-top:4px;white-space:pre-wrap">${esc(f.review)}</div>`:''}</div><div class="acts"><a class="btn sm ghost" href="${esc(gmUrl(f))}" target="_blank" rel="noopener">${ic('ext',14)}開啟地圖</a><a class="btn sm ghost" href="${esc(gmDir(f))}" target="_blank" rel="noopener">${ic('compass',14)}導航</a>${!been?`<button class="btn sm" data-a="fate" data-id="${f.id}">${esc(c.verb||'去')}過了</button>`:''}</div></div>`;}).join(''):`<div class="empty">${FSHOW==='want'?'還沒有想'+vb+'的地方':'還沒有'+vb+'過的紀錄'}</div>`;
   return h;
 }
 const RSEL=['未評分',1,2,3,4,5];
-function fForm(f,eaten){
-  const n=!f;f=f||{};const st=eaten?'eaten':(f.status||(FSHOW==='eaten'?'eaten':'want'));
-  const rs=x=>x?x:'未評分';
-  openForm({title:n?'新增餐廳':'編輯餐廳',fields:[{k:'name',label:'店名',val:f.name,req:1},{k:'addr',label:'地址（用來搜尋 Google Map，越完整越準）',val:f.addr},{k:'area',label:'地區（可留空）',val:f.area,ph:'例如：信義區'},{k:'cuisine',label:'料理類型（可留空）',val:f.cuisine,ph:'例如：拉麵、早午餐'},{k:'link',label:'Google Map 分享連結（可留空，有的話優先用）',type:'url',val:f.link},{k:'note',label:'備註（想吃的原因、推薦人…）',type:'textarea',rows:2,val:f.note},
-    {k:'status',label:'狀態',type:'select',opts:['想吃','吃過'],val:st==='eaten'?'吃過':'想吃'},
-    {k:'date',label:'吃的日期',type:'date',val:f.date||(eaten?TODAY():''),when:{k:'status',v:['吃過']}},
-    {k:'rating',label:'總評分（星）',type:'select',opts:RSEL,val:rs(f.rating),when:{k:'status',v:['吃過']}},
-    {k:'taste',label:'口味',type:'select',opts:RSEL,val:rs(f.taste),when:{k:'status',v:['吃過']}},
-    {k:'env',label:'環境',type:'select',opts:RSEL,val:rs(f.env),when:{k:'status',v:['吃過']}},
-    {k:'price',label:'價格滿意度',type:'select',opts:RSEL,val:rs(f.price),when:{k:'status',v:['吃過']}},
-    {k:'review',label:'心得',type:'textarea',rows:3,val:f.review,when:{k:'status',v:['吃過']}}],
-    onSave:v=>{const e=v.status==='吃過',num=x=>x==='未評分'?0:Number(x);
+function fForm(f,been){
+  const n=!f;f=f||{};
+  const c0=n?(FCAT!=='all'?pcatOf(FCAT):D.pcats[0]):pcatOf(f.cat);
+  const st=been?'been':(f.status||(FSHOW==='been'?'been':'want'));
+  const rs=x=>x?x:'未評分',W=k=>({when:{k:'status',v:['去過']}});
+  const ov=openForm({title:n?'新增':'編輯',fields:[{k:'name',label:'名稱',val:f.name,req:1},{k:'cat',label:'分類',type:'select',opts:D.pcats.map(c=>c.name),val:c0.name},{k:'area',label:'地區（可留空，國外也可以寫，例如：日本東京）',val:f.area,ph:'例如：中山區'},{k:'type',label:c0.typeLabel+'（可留空）',val:f.type},{k:'addr',label:'地址（用來搜尋 Google Map，越完整越準）',val:f.addr},{k:'link',label:'Google Map 分享連結（可留空，有的話優先用）',type:'url',val:f.link},{k:'note',label:'備註（想去的原因、推薦人…）',type:'textarea',rows:2,val:f.note},
+    {k:'status',label:'狀態',type:'select',opts:['想去','去過'],val:st==='been'?'去過':'想去'},
+    {k:'date',label:'去的日期',type:'date',val:f.date||(been?TODAY():''),...W()},
+    {k:'rating',label:'總評分（星）',type:'select',opts:RSEL,val:rs(f.rating),...W()},
+    {k:'taste',label:'口味',type:'select',opts:RSEL,val:rs(f.taste),...W()},
+    {k:'env',label:'環境',type:'select',opts:RSEL,val:rs(f.env),...W()},
+    {k:'price',label:'價格滿意度',type:'select',opts:RSEL,val:rs(f.price),...W()},
+    {k:'review',label:'心得',type:'textarea',rows:3,val:f.review,...W()}],
+    onSave:v=>{const b=v.status==='去過',num=x=>x==='未評分'?0:Number(x),c=D.pcats.find(x=>x.name===v.cat)||D.pcats[0];
       if(v.link&&!/^https?:\/\//i.test(v.link)){say('連結要以 http 或 https 開頭');return false;}
-      const o={name:v.name,addr:v.addr,area:v.area,cuisine:v.cuisine,link:v.link,note:v.note,status:e?'eaten':'want',date:e?v.date:'',rating:e?num(v.rating):0,taste:e?num(v.taste):0,env:e?num(v.env):0,price:e?num(v.price):0,review:e?v.review:''};
-      if(n)D.food.push({id:uid(),addedAt:TODAY(),...o});else Object.assign(f,o);FSHOW=e?'eaten':'want';},
-    onDelete:n?null:()=>{D.food=D.food.filter(x=>x.id!==f.id);}});
+      const r=b&&c.rating,d=r&&c.detail;
+      const o={name:v.name,cat:c.id,area:v.area,type:v.type,addr:v.addr,link:v.link,note:v.note,status:b?'been':'want',date:b?v.date:'',rating:r?num(v.rating):0,taste:d?num(v.taste):0,env:d?num(v.env):0,price:d?num(v.price):0,review:b?v.review:''};
+      if(n)D.places.push({id:uid(),addedAt:TODAY(),...o});else Object.assign(f,o);FSHOW=b?'been':'want';},
+    onDelete:n?null:()=>{D.places=D.places.filter(x=>x.id!==f.id);}});
+  const apply=()=>{
+    const c=D.pcats.find(x=>x.name===ov.querySelector('[name="cat"]').value)||D.pcats[0];
+    ov.querySelector('[name="type"]').closest('label').querySelector('span').textContent=c.typeLabel+'（可留空）';
+    const been=ov.querySelector('[name="status"]').value==='去過',show=(k,on)=>{ov.querySelector(`[name="${k}"]`).closest('label').style.display=(been&&on)?'':'none';};
+    show('rating',c.rating);['taste','env','price'].forEach(k=>show(k,c.rating&&c.detail));
+  };
+  apply();ov.addEventListener('change',apply);
+}
+function pcatForm(c){
+  const n=!c;c=c||{typeLabel:'',verb:'',rating:true,detail:false};const used=n?0:D.places.filter(x=>x.cat===c.id).length;
+  openForm({title:n?'新增分類':(used?'編輯分類（有 '+used+' 筆，無法刪除）':'編輯分類'),fields:[{k:'name',label:'分類名稱',val:c.name,req:1,ph:'例如：按摩店、美甲、國外景點'},{k:'typeLabel',label:'要記錄的項目名稱（每筆可填一個）',val:c.typeLabel,ph:'例如：料理類型／品項／特色／服務項目'},{k:'verb',label:'動詞（會顯示成「想＿」「＿過」）',val:c.verb,ph:'吃／逛／去／按／做'},{k:'rating',label:'要不要星等評分',type:'select',opts:['要評分','不評分'],val:c.rating?'要評分':'不評分'},{k:'detail',label:'細項評分（口味／環境／價格）',type:'select',opts:['不用','用'],val:c.detail?'用':'不用'}],
+    onSave:v=>{if(D.pcats.some(x=>x!==c&&x.name===v.name)){say('已有同名分類');return false;}
+      const o={name:v.name,typeLabel:v.typeLabel||'類型',verb:v.verb||'去',rating:v.rating==='要評分',detail:v.detail==='用'&&v.rating==='要評分'};
+      if(n){const nc={id:uid(),...o};D.pcats.push(nc);FCAT=nc.id;}else Object.assign(c,o);},
+    onDelete:(n||used||D.pcats.length<=1)?null:()=>{D.pcats=D.pcats.filter(x=>x!==c);FCAT='all';}});
 }
 function foodRand(){
-  const pool=foodPool().filter(f=>f.status==='want');if(!pool.length){say('目前篩選下沒有想吃的餐廳');return;}
-  const show=()=>{const f=pool[Math.floor(Math.random()*pool.length)];
-    const ov=sheet(`<h3>今天吃這間？</h3><div style="font-size:20px;font-weight:700;margin:6px 0">${esc(f.name)}</div><div class="sub">${esc([f.area,f.cuisine,f.addr].filter(Boolean).join(' · '))}</div><div class="stack" style="margin-top:14px"><a class="btn" href="${esc(gmUrl(f))}" target="_blank" rel="noopener">開啟地圖</a><button class="btn ghost" data-again>再抽一次</button><button class="btn ghost" data-x>關閉</button></div>`);
+  const pool=foodPool().filter(f=>f.status==='want');if(!pool.length){say('目前篩選下沒有想去的地方');return;}
+  const show=()=>{const f=pool[Math.floor(Math.random()*pool.length)],c=pcatOf(f.cat);
+    const ov=sheet(`<h3>今天去這裡？</h3><div style="font-size:20px;font-weight:700;margin:6px 0">${esc(f.name)}</div><div class="sub">${esc([c.name,f.area,f.type,f.addr].filter(Boolean).join(' · '))}</div><div class="stack" style="margin-top:14px"><a class="btn" href="${esc(gmUrl(f))}" target="_blank" rel="noopener">開啟地圖</a><button class="btn ghost" data-again>再抽一次</button><button class="btn ghost" data-x>關閉</button></div>`);
     ov.querySelector('[data-x]').onclick=()=>ov.remove();ov.querySelector('[data-again]').onclick=()=>{ov.remove();show();};};
   show();
 }
@@ -780,14 +822,31 @@ function calMain(){
 }
 function monthView(){
   const{y,m}=CAL,pi=periodInfo(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),t=TODAY(),rows=Math.ceil((first+dim)/7),mk=ymKey(y,m);
-  let h=`<div class="cw ${CALDIR}" id="cw"><div class="row between" style="margin-bottom:4px"><button class="ib" data-a="calPrev">${ic('chevL')}</button><div class="row0" style="align-items:center"><button class="ym" data-a="pickYM">${y} 年</button><button class="ym" data-a="pickYM">${m+1} 月</button></div><button class="ib" data-a="calNext">${ic('chevR')}</button></div><div class="grid" style="grid-template-rows:auto repeat(${rows},minmax(0,1fr))">`+[...WD].map(x=>`<div class="h">${x}</div>`).join('');
-  for(let i=0;i<first;i++)h+='<div></div>';
-  for(let d=1;d<=dim;d++){const ds=y+'-'+pad(m+1)+'-'+pad(d);
-    const evs=eventsOn(ds),yrs=D.yearly.filter(z=>z.year===y&&z.month===m+1&&z.day===d);
-    const items=[...yrs.map(z=>({t:z.title,c:'#c99a3d'})),...evs.map(en=>({t:en.e.title,c:tagColor(en.e.tag)}))];
-    const c=['cell',ds===t?'td':'',ds===SEL?'sel':'',pi.set.has(ds)?'per':'',(!pi.set.has(ds)&&pi.pred.has(ds))?'pred':''].join(' ');
-    const lab=items.slice(0,2).map(x=>`<span class="ev" style="--c:${x.c}">${esc(x.t)}</span>`).join('')+(items.length>2?`<span class="more">+${items.length-2}</span>`:'');
-    h+=`<div class="${c}" data-a="day" data-d="${ds}"><span class="dn">${d}</span>${pi.bl.has(ds)?'<u class="bm"></u>':''}${lab?`<div class="evs">${lab}</div>`:''}</div>`;}
+  let h=`<div class="cw ${CALDIR}" id="cw"><div class="row between" style="margin-bottom:4px"><button class="ib" data-a="calPrev">${ic('chevL')}</button><div class="row0" style="align-items:center"><button class="ym" data-a="pickYM">${y} 年</button><button class="ym" data-a="pickYM">${m+1} 月</button></div><button class="ib" data-a="calNext">${ic('chevR')}</button></div><div class="mhead">`+[...WD].map(x=>`<div class="h">${x}</div>`).join('')+`</div><div class="wks" style="grid-template-rows:repeat(${rows},minmax(0,1fr))">`;
+  const days=[];for(let i=0;i<first;i++)days.push(null);for(let d=1;d<=dim;d++)days.push(y+'-'+pad(m+1)+'-'+pad(d));while(days.length%7)days.push(null);
+  for(let w=0;w<days.length/7;w++){
+    const wd=days.slice(w*7,w*7+7),segMap={};
+    wd.forEach((ds,c)=>{if(!ds)return;eventsOn(ds).forEach(en=>{if(en.len>1){const k=en.e.id+'|'+en.start;(segMap[k]=segMap[k]||{en,cols:[]}).cols.push(c);}});});
+    const segs=Object.values(segMap).map(o=>({en:o.en,a:Math.min(...o.cols),b:Math.max(...o.cols)})).sort((p,q)=>p.a-q.a||(q.b-q.a)-(p.b-p.a));
+    const laneEnd=[];segs.forEach(sg=>{let l=laneEnd.findIndex(e=>e<sg.a);if(l<0){l=laneEnd.length;laneEnd.push(-1);}laneEnd[l]=sg.b;sg.lane=l;});
+    const MS=innerHeight<760?1:2,shown=Math.min(MS,laneEnd.length),slots=MS-shown;
+    let bars='';
+    segs.filter(sg=>sg.lane<MS).forEach(sg=>{const cl=sg.en.start<wd[sg.a],cr=sg.en.end>wd[sg.b];
+      bars+=`<div class="mb${cl?' cl':''}${cr?' cr':''}" style="--c:${tagColor(sg.en.e.tag)};--l:${sg.lane};left:calc(${sg.a}*(100% + 2px)/7);width:calc(${sg.b-sg.a+1}*(100% + 2px)/7 - 2px)">${esc(sg.en.e.title)}</div>`;});
+    let cells='';
+    wd.forEach((ds,c)=>{
+      if(!ds){cells+='<div></div>';return;}
+      const d=+ds.slice(8),evs=eventsOn(ds),yrs=D.yearly.filter(z=>z.year===y&&z.month===m+1&&z.day===d);
+      const singles=[...yrs.map(z=>({t:z.title,c:'#c99a3d'})),...evs.filter(en=>en.len<=1).map(en=>({t:en.e.title,c:tagColor(en.e.tag)}))];
+      const hid=segs.filter(sg=>sg.lane>=MS&&sg.a<=c&&c<=sg.b).length;
+      const lab=singles.slice(0,slots).map(x=>`<span class="ev" style="--c:${x.c}">${esc(x.t)}</span>`).join(''),more=Math.max(0,singles.length-slots)+hid;
+      const cls=['cell',ds===t?'td':'',ds===SEL?'sel':'',pi.set.has(ds)?'per':'',(!pi.set.has(ds)&&pi.pred.has(ds))?'pred':''].join(' ');
+      cells+=`<div class="${cls}" data-a="day" data-d="${ds}" style="--lanes:${shown}"><span class="dn">${d}</span>${pi.bl.has(ds)?'<u class="bm"></u>':''}${more?`<span class="mo">+${more}</span>`:''}${lab?`<div class="evs">${lab}</div>`:''}</div>`;
+    });
+    const real=wd.map((x,c)=>x?c:-1).filter(c=>c>=0),wp=planOf('week',wkStart(wd[real[0]]));
+    const wbar=wp.length?`<div class="wpb${wp.every(x=>x.done)?' fin':''}" style="left:calc(${real[0]}*(100% + 2px)/7);width:calc(${real.length}*(100% + 2px)/7 - 2px)"></div>`:'';
+    h+=`<div class="wk">${cells}${bars}${wbar}</div>`;
+  }
   h+='</div></div>';
   const evs=eventsOn(SEL),sp=parseYmd(SEL),yrs=D.yearly.filter(z=>z.year===sp.getFullYear()&&z.month===sp.getMonth()+1&&z.day===sp.getDate());
   const sub=CALSUB,[pd,pt]=pcount('month',mk);
@@ -838,7 +897,7 @@ function yearView(){
 }
 function calHelp(){
   const pi=periodInfo();
-  viewSheet('行事曆說明',`<div class="hlp"><h4>一句話新增，可以這樣寫</h4><ul><li>12/29 14:00 手術</li><li>12/10到12/12 日本（連續多天）</li><li>每年1月10號 媽媽生日</li><li>每月5號 繳卡費</li><li>每週三 20:00 英文課</li><li>11/1到12/30 每週一 運動（只在期間內的週一）</li><li>11/1到12/30 每週一三五 運動</li><li>最後加 #標籤 可指定標籤（可省略）</li></ul><p>沒寫日期時，會加在目前選的那一天。</p><h4>日／週／月／年</h4><ul><li>上方可切換四種檢視，左右滑動換日／週／月／年</li><li>每一層都有可打字、可打勾的計劃清單；月計劃在月視圖下方卡片切換，年計劃在年視圖</li></ul><h4>格子上的符號</h4><ul><li>粉色底＝月經日</li><li>右上紫點＝胸漲日</li><li>虛線框＝預估月經</li><li>格子內彩色條＝行程（依標籤色），金色＝年度大事；每格只顯示前兩項，其餘顯示 +數字，點該天可看全部</li></ul><h4>週期預估</h4><p>${pi.cycle?`平均 ${pi.cycle} 天、經期約 ${pi.len} 天，下次約 ${md(pi.next).replace('-','/')}。依 ${pi.basedOn} 次開始日估算，僅為紀錄參考，非醫療建議。`:`目前記錄 ${pi.basedOn} 次月經開始日；至少記錄 2 次後，才會用你的實際平均估算下次日期。`}胸漲日只做標記，不會預測。</p></div>`);
+  viewSheet('行事曆說明',`<div class="hlp"><h4>一句話新增，可以這樣寫</h4><ul><li>12/29 14:00 手術</li><li>12/10到12/12 日本（連續多天）</li><li>每年1月10號 媽媽生日</li><li>每月5號 繳卡費</li><li>每週三 20:00 英文課</li><li>11/1到12/30 每週一 運動（只在期間內的週一）</li><li>11/1到12/30 每週一三五 運動</li><li>最後加 #標籤 可指定標籤（可省略）</li></ul><p>沒寫日期時，會加在目前選的那一天。</p><h4>日／週／月／年</h4><ul><li>上方可切換四種檢視，左右滑動換日／週／月／年</li><li>每一層都有可打字、可打勾的計劃清單；月計劃在月視圖下方卡片切換，年計劃在年視圖</li></ul><h4>格子上的符號</h4><ul><li>粉色底＝月經日</li><li>右上紫點＝胸漲日</li><li>虛線框＝預估月經</li><li>連續多天的行程會畫成一條長條（依標籤色），橫跨每一週的多天</li><li>每週下方的細長條＝該週有週計劃（顏色變淡＝全部完成）</li><li>格子內彩色條＝單天行程（依標籤色），金色＝年度大事；每格只顯示前兩項，其餘顯示 +數字，點該天可看全部</li></ul><h4>週期預估</h4><p>${pi.cycle?`平均 ${pi.cycle} 天、經期約 ${pi.len} 天，下次約 ${md(pi.next).replace('-','/')}。依 ${pi.basedOn} 次開始日估算，僅為紀錄參考，非醫療建議。`:`目前記錄 ${pi.basedOn} 次月經開始日；至少記錄 2 次後，才會用你的實際平均估算下次日期。`}胸漲日只做標記，不會預測。</p></div>`);
 }
 function calMove(n){
   if(CALV==='day')setSel(addDays(SEL,n));
@@ -1062,8 +1121,11 @@ document.addEventListener('click',e=>{
     case 'calHelp':calHelp();break;
     case 'fshow':FSHOW=el.dataset.s;render();break;
     case 'fAdd':fForm();break;
-    case 'fedit':fForm(find(D.food));break;
-    case 'fate':fForm(find(D.food),true);break;
+    case 'fedit':fForm(find(D.places));break;
+    case 'fate':fForm(find(D.places),true);break;
+    case 'fcat':FCAT=el.dataset.c;FAREA='全部';FCUI='全部';render();break;
+    case 'fcAdd':pcatForm();break;
+    case 'fcEdit':pcatForm(D.pcats.find(c=>c.id===FCAT));break;
     case 'fRand':foodRand();break;
     case 'subchk':toggleSub(id,el.dataset.sid);break;
     case 'subedit':{const t=find(D.todos);subForm(t,t.subs.find(x=>x.id===el.dataset.sid));break;}
@@ -1082,7 +1144,7 @@ document.addEventListener('click',e=>{
   }
 });
 
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.fsel)return;if(t.dataset.fsel==='area')FAREA=t.value;else if(t.dataset.fsel==='cuisine')FCUI=t.value;else FSORT=t.value;render();});
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.fsel)return;if(t.dataset.fsel==='area')FAREA=t.value;else if(t.dataset.fsel==='type')FCUI=t.value;else FSORT=t.value;render();});
 /* 行事曆：左右滑動換月 */
 let TS=null;
 document.addEventListener('touchstart',e=>{if(tab!=='cal'||e.touches.length!==1||!(e.target.closest&&e.target.closest('#cw'))){TS=null;return;}const t=e.touches[0];TS={x:t.clientX,y:t.clientY,t:Date.now()};},{passive:true});
